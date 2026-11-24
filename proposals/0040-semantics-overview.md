@@ -904,7 +904,7 @@ from the string name.
 | TessFactor                                 | 0          | See: *TessFactor*                       |
 | InsideTessFactor                           | 0          | See: *InsideTessFactor*                 |
 | ViewID                                     | 0          | int/uint                                |
-| Barycentrics                               | 0          | vec3 of up to 32-bit float              |
+| Barycentrics                               | 0-1        | vec3 of up to 32-bit float              |
 | ShadingRate                                | 0          | up to 32-bit uint                       |
 | CullPrimitive                              | 0          | bool                                    |
 | StartVertexLocation, StartInstanceLocation | 0          | int/uint                                |
@@ -1057,6 +1057,9 @@ Constraints:
 
 - vec3 of up to 32-bit float
 - `nointerpolation` not allowed
+- semantic index 0 or 1. Up to two `SV_Barycentrics` inputs are allowed so that
+  a shader can read both perspective-correct and `noperspective` barycentrics,
+  and the two inputs must differ in perspective interpolation mode.
 
 #### ShadingRate
 
