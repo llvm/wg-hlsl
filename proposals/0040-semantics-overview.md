@@ -879,28 +879,29 @@ from the string name.
 
 | Semantic                                   | sem. Index | Allowed Types                           |
 | ------------------------------------------ | ---------- | --------------------------------------- |
-| VertexID                                   | 0          | up to 32-bit int/uint                   |
-| InstanceID                                 | 0          | up to 32-bit int/uint                   |
+| VertexID                                   | 0          | up to 32-bit uint                       |
+| InstanceID                                 | 0          | up to 32-bit uint                       |
 | Position                                   | 0          | vec4 of up to 32-bit float              |
-| RenderTargetArrayIndex, ViewPortArrayIndex | 0          | up to 32-bit int/uint                   |
+| RenderTargetArrayIndex, ViewPortArrayIndex | 0          | up to 32-bit uint                       |
 | ClipDistance, CullDistance                 | any        | See: *clip/cull*                        |
 | OutputControlPointID                       | 0          | int/uint                                |
 | DomainLocation                             | 0          | See: *DomainLocation*                   |
-| PrimitiveID                                | 0          | up to 32-bit int/uint                   |
+| PrimitiveID                                | 0          | up to 32-bit uint                       |
 | GSInstanceID                               | 0          | up to 32-bit int/uint                   |
-| SampleIndex                                | 0          | up to 32-bit int/uint                   |
+| SampleIndex                                | 0          | up to 32-bit uint                       |
 | IsFrontFace                                | 0          | int/uint (interpreted as `bool`)        |
-| Coverage, InnerCoverage                    | 0          | int/uint; mutually exclusive for `PSIn` |
+| Coverage                                   | 0          | See: *Coverage*                         |
+| InnerCoverage                              | 0          | int/uint, see: *Coverage*               |
 | Target                                     | 0-7        | See: *Target*                           |
 | Depth, DepthLessEqual, DepthGreaterEqual   | 0          | up to 32-bit float; mutually exclusive  |
-| StencilRef                                 | 0          | up to 32-bit int/uint                   |
+| StencilRef                                 | 0          | up to 32-bit uint                       |
 | DispatchThreadID, GroupID, GroupThreadID   | 0          | up to vec3 of int/uint                  |
 | GroupIndex                                 | 0          | int/uint                                |
 | TessFactor                                 | 0          | See: *TessFactor*                       |
 | InsideTessFactor                           | 0          | See: *InsideTessFactor*                 |
 | ViewID                                     | 0          | int/uint                                |
 | Barycentrics                               | 0          | vec3 of up to 32-bit float              |
-| ShadingRate                                | 0          | up to 32-bit int/uint                   |
+| ShadingRate                                | 0          | up to 32-bit uint                       |
 | CullPrimitive                              | 0          | bool                                    |
 | StartVertexLocation, StartInstanceLocation | 0          | int/uint                                |
 | DispatchGrid                               | 0          | up to vec3 of up to 32-bit int/uint     |
@@ -914,13 +915,22 @@ Key:
 - "up to 32-bit float": `half`/`float16_t`, `min16float`, or 32-bit `float`.
 - "up to 32-bit int": `int16_t`, `min16int`, or 32-bit `int`. DXIL: `i16` or
   `i32`.
+- "up to 32-bit uint": `uint16_t`, `min16uint`, or 32-bit `uint`. DXIL: `i16`
+  or `i32` with an unsigned component type. Signed types are not allowed, since
+  the signature records the component type and DXC's validator requires it to
+  be unsigned (`U16` or `U32`) for these system values.
 - "int/uint": signed or unsigned 32-bit int, DXIL: `i32`.
+- "uint": unsigned 32-bit int, DXIL: `i32` with an unsigned component type.
 
 Special cases:
 
 - *clip/cull*: Any combinations of scalars/vectors combined into one or two
   vectors of up to 4 32-bit floats each, shared between `SV_ClipDistance` and
   `SV_CullDistance`.
+- *Coverage*: int/uint for `PSIn` and uint only for `PSOut`. DXC's validator
+  requires the `U32` component type for `PSOut`, so `int` and 16-bit types are
+  not allowed there. `SV_Coverage` and `SV_InnerCoverage` are mutually
+  exclusive for `PSIn`.
 - *DomainLocation*: up to float2 for `quad` domain; up to float3 for `tri` and
   `isoline` domains.
 - *Target*: up to 8 rows of combined `SV_Target` outputs, each up to vec4 of up
