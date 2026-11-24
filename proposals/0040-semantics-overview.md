@@ -949,7 +949,11 @@ Special cases:
   vectors of up to 4 floats each, shared between `SV_ClipDistance` and
   `SV_CullDistance`. Components are up to 32-bit float, the same as the other
   float system values, and DXC's validator uses the same rule as for
-  `SV_Position`.
+  `SV_Position`. Each array element and each matrix row is its own row, so
+  `float[3]` is not allowed as it needs 3 rows, even though it only has 3
+  components (use `float3` instead). A single declaration can use at most 2
+  rows, and all clip and cull declarations together can use at most 2 rows and
+  8 components.
 - *IsFrontFace*: `bool`, `int`, or `uint` (32-bit), interpreted as `bool`.
   `bool` is allowed since a `bool` signature element is stored as a 32-bit
   `uint` component, which is what the system value provides, and reading it
