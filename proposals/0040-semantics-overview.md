@@ -964,7 +964,11 @@ Special cases:
   not overlap, and the semantic index must match the signature row. Integer
   types are allowed since render targets can have integer formats (`*_UINT`,
   `*_SINT`) which need integer output values, and `bool` is stored as a 32-bit
-  `uint` component.
+  `uint` component. Matrices with more than one row (for example `float2x2`, or
+  `float1x4` which is `column_major` and so has 4 rows) are not allowed, as a
+  multi-row element is dynamically indexable and pixel shader output registers
+  are not. An array should be used instead, where each array element becomes
+  its own `SV_Target` element.
 - *TessFactor*: up to 32-bit int/uint of (per domain): `isoline`: array size 2;
   `tri`: array size 3; `quad`: array size 4
 - *InsideTessFactor*: up to 32-bit int/uint of (based on domain): `tri`: single
