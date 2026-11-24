@@ -943,6 +943,25 @@ Declared shape vs. element shape:
   DXC will reject 16-bit types and the one-element vector, array, and matrix
   forms.
 
+DXC only checks these constraints on what ends up in the DXIL, so for system
+values that are not stored in a signature (`NotInSig`) some of them are never
+checked, as there is no signature element to validate. Clang will check the
+constraints on the declaration itself, so they apply to `NotInSig` system values
+the same as to any other system value, and Clang will diagnose the cases that
+DXC accepts:
+
+- The semantic index is not checked by DXC, so `SV_ViewID1` or `SV_Coverage3`
+  will be accepted. Clang will diagnose a semantic index other than 0.
+- The type is only checked by DXC indirectly, through the overload of the DXIL
+  intrinsic used to read the value. A wrong type will fail with an unrelated
+  error (for example "DXIL intrinsic overload must be valid"), or produce
+  invalid DXIL when the validator is disabled. Clang will diagnose a wrong type
+  directly, with an error that names the system value.
+- `SV_CullPrimitive` in a pixel shader has no intrinsic, instead DXC replaces it
+  with the constant `false`. Since nothing reads the declared type, DXC will
+  accept any integer or `bool` scalar or vector (including 64-bit types). Clang
+  will diagnose any type other than `bool`.
+
 Special cases:
 
 - *clip/cull*: Any combinations of scalars/vectors combined into one or two
@@ -1064,6 +1083,16 @@ Constraints:
 #### ShadingRate
 
 #### CullPrimitive
+
+Mesh shader primitive output (`MSPOut`) and pixel shader input (`PSIn`).
+
+Constraints:
+
+- scalar `bool`
+- `PSIn`: not part of the signature. DXC will replace reads with the constant
+  `false` and does not check the declared type or semantic index. Clang will
+  still diagnose any type other than `bool` and any semantic index other than 0
+  (see [System Value Constraints](#system-value-constraints)).
 
 #### StartVertexLocation and StartInstanceLocation
 
