@@ -946,8 +946,10 @@ Declared shape vs. element shape:
 Special cases:
 
 - *clip/cull*: Any combinations of scalars/vectors combined into one or two
-  vectors of up to 4 32-bit floats each, shared between `SV_ClipDistance` and
-  `SV_CullDistance`.
+  vectors of up to 4 floats each, shared between `SV_ClipDistance` and
+  `SV_CullDistance`. Components are up to 32-bit float, the same as the other
+  float system values, and DXC's validator uses the same rule as for
+  `SV_Position`.
 - *IsFrontFace*: `bool`, `int`, or `uint` (32-bit), interpreted as `bool`.
   `bool` is allowed since a `bool` signature element is stored as a 32-bit
   `uint` component, which is what the system value provides, and reading it
