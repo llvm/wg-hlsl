@@ -288,6 +288,10 @@ elements are made up of vectors of up to 4 components (regardless of scalar
 type), and consist of one or more rows. Signature elements with more than one
 row are considered to be dynamically indexable on the row dimension.
 
+64-bit component types (`double`, `int64_t`, `uint64_t`) are not allowed in
+signature elements. This applies to both arbitrary semantics and system values,
+and DXC will reject them with "cannot be used as shader inputs or outputs".
+
 Each signature element has a single semantic name assigned, as well as one
 semantic index assignment per row in the signature element. For types not
 involving structures, the semantic indexes will be a contiguous range of
@@ -1150,9 +1154,7 @@ Basically, as long as interpolation mode is the same, types in the the following
 groupings can be packed together, but not mixed with other groupings:
 
 - 32-bit types: `float`, `int`, `uint`, `bool`, plus types that map to these,
-  like `half` (mapped to `float` in DXIL in min-precision mode), and 64-bit
-  types that use two 32-bit uint components for the signature element, like
-  `double`, `int64_t`, `uint64_t`.
+  like `half` (mapped to `float` in DXIL in min-precision mode).
 - in min-precision mode (default): 16-bit min-precision types: `min16float`,
   `min16int`, `min16uint`, plus equivalent types that map to these in DXIL:
   `min10float`, `min12int`
@@ -1188,8 +1190,6 @@ certain system values that deviate from the type-based defaults:
   mode
 - All integer and boolean types default to `nointerpolation`, which is required,
   since they cannot be interpolated by the rasterizer.
-- All 64-bit types default to `nointerpolation`, since they
-  map to 32-bit uint components
 - `SV_Position` defaults to `noperspective` (aka. linear noperspective)
 - `SV_SampleIndex` shows as `nointerpolation` in the signature element, but it
   is not packed into the attribute block, and it uses a special intrinsic to
