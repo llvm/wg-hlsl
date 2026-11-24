@@ -888,7 +888,7 @@ from the string name.
 | DomainLocation                             | 0          | See: *DomainLocation*                   |
 | PrimitiveID                                | 0          | up to 32-bit uint                       |
 | GSInstanceID                               | 0          | up to 32-bit int/uint                   |
-| SampleIndex                                | 0          | up to 32-bit uint                       |
+| SampleIndex                                | 0          | uint                                    |
 | IsFrontFace                                | 0          | int/uint (interpreted as `bool`)        |
 | Coverage                                   | 0          | See: *Coverage*                         |
 | InnerCoverage                              | 0          | int/uint, see: *Coverage*               |
@@ -921,6 +921,23 @@ Key:
   be unsigned (`U16` or `U32`) for these system values.
 - "int/uint": signed or unsigned 32-bit int, DXIL: `i32`.
 - "uint": unsigned 32-bit int, DXIL: `i32` with an unsigned component type.
+
+Declared shape vs. element shape:
+
+- For system values stored in a signature element (`SV`, `SGV`, `NotPacked`,
+  `ClipCull`, `Target`), the constraints apply to the element shape and not to
+  the declared type. Practically, this means a scalar can also be declared as a
+  one-element vector, array, or `1x1` matrix (`uint1`, `uint[1]`, `uint1x1`),
+  and a vec4 can be declared as `float4[1]` or as a matrix that is stored as a
+  single vector of 4 (`float4x1`, which is `column_major` by default, or
+  `row_major float1x4`). These are accepted since they produce the same
+  signature element, as described in
+  [Signature Element Translation](#signature-element-translation).
+- For system values read with a special intrinsic (`NotInSig`, and the load of
+  a `Shadow` element such as `SV_SampleIndex`), the declaration must be exactly
+  the listed scalar type. The intrinsics only have a 32-bit scalar overload, so
+  DXC will reject 16-bit types and the one-element vector, array, and matrix
+  forms.
 
 Special cases:
 
