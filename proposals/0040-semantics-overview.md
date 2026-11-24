@@ -958,9 +958,13 @@ Special cases:
   exclusive for `PSIn`.
 - *DomainLocation*: up to float2 for `quad` domain; up to float3 for `tri` and
   `isoline` domains.
-- *Target*: up to 8 rows of combined `SV_Target` outputs, each up to vec4 of up
-  to 32-bit float; array allowed; non-overlapping semantic index; semantic index
-  must match signature row.
+- *Target*: up to 8 rows of combined `SV_Target` outputs, each up to vec4 of
+  any up to 32-bit numeric type (`float`, `int`, `uint`, or `bool`, including
+  16-bit and min-precision types). Arrays are allowed, semantic indices must
+  not overlap, and the semantic index must match the signature row. Integer
+  types are allowed since render targets can have integer formats (`*_UINT`,
+  `*_SINT`) which need integer output values, and `bool` is stored as a 32-bit
+  `uint` component.
 - *TessFactor*: up to 32-bit int/uint of (per domain): `isoline`: array size 2;
   `tri`: array size 3; `quad`: array size 4
 - *InsideTessFactor*: up to 32-bit int/uint of (based on domain): `tri`: single
