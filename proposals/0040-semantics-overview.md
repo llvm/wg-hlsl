@@ -288,6 +288,10 @@ elements are made up of vectors of up to 4 components (regardless of scalar
 type), and consist of one or more rows. Signature elements with more than one
 row are considered to be dynamically indexable on the row dimension.
 
+64-bit component types (`double`, `int64_t`, `uint64_t`) are not allowed in
+signature elements. This applies to both arbitrary semantics and system values,
+and DXC will reject them with "cannot be used as shader inputs or outputs".
+
 Each signature element has a single semantic name assigned, as well as one
 semantic index assignment per row in the signature element. For types not
 involving structures, the semantic indexes will be a contiguous range of
@@ -879,28 +883,29 @@ from the string name.
 
 | Semantic                                   | sem. Index | Allowed Types                           |
 | ------------------------------------------ | ---------- | --------------------------------------- |
-| VertexID                                   | 0          | up to 32-bit int/uint                   |
-| InstanceID                                 | 0          | up to 32-bit int/uint                   |
+| VertexID                                   | 0          | up to 32-bit uint                       |
+| InstanceID                                 | 0          | up to 32-bit uint                       |
 | Position                                   | 0          | vec4 of up to 32-bit float              |
-| RenderTargetArrayIndex, ViewPortArrayIndex | 0          | up to 32-bit int/uint                   |
+| RenderTargetArrayIndex, ViewPortArrayIndex | 0          | up to 32-bit uint                       |
 | ClipDistance, CullDistance                 | any        | See: *clip/cull*                        |
 | OutputControlPointID                       | 0          | int/uint                                |
 | DomainLocation                             | 0          | See: *DomainLocation*                   |
-| PrimitiveID                                | 0          | up to 32-bit int/uint                   |
+| PrimitiveID                                | 0          | up to 32-bit uint                       |
 | GSInstanceID                               | 0          | up to 32-bit int/uint                   |
-| SampleIndex                                | 0          | up to 32-bit int/uint                   |
-| IsFrontFace                                | 0          | int/uint (interpreted as `bool`)        |
-| Coverage, InnerCoverage                    | 0          | int/uint; mutually exclusive for `PSIn` |
+| SampleIndex                                | 0          | uint                                    |
+| IsFrontFace                                | 0          | See: *IsFrontFace*                      |
+| Coverage                                   | 0          | See: *Coverage*                         |
+| InnerCoverage                              | 0          | int/uint, see: *Coverage*               |
 | Target                                     | 0-7        | See: *Target*                           |
 | Depth, DepthLessEqual, DepthGreaterEqual   | 0          | up to 32-bit float; mutually exclusive  |
-| StencilRef                                 | 0          | up to 32-bit int/uint                   |
+| StencilRef                                 | 0          | up to 32-bit uint                       |
 | DispatchThreadID, GroupID, GroupThreadID   | 0          | up to vec3 of int/uint                  |
 | GroupIndex                                 | 0          | int/uint                                |
 | TessFactor                                 | 0          | See: *TessFactor*                       |
 | InsideTessFactor                           | 0          | See: *InsideTessFactor*                 |
 | ViewID                                     | 0          | int/uint                                |
-| Barycentrics                               | 0          | vec3 of up to 32-bit float              |
-| ShadingRate                                | 0          | up to 32-bit int/uint                   |
+| Barycentrics                               | 0-1        | vec3 of up to 32-bit float              |
+| ShadingRate                                | 0          | up to 32-bit uint                       |
 | CullPrimitive                              | 0          | bool                                    |
 | StartVertexLocation, StartInstanceLocation | 0          | int/uint                                |
 | DispatchGrid                               | 0          | up to vec3 of up to 32-bit int/uint     |
@@ -914,18 +919,81 @@ Key:
 - "up to 32-bit float": `half`/`float16_t`, `min16float`, or 32-bit `float`.
 - "up to 32-bit int": `int16_t`, `min16int`, or 32-bit `int`. DXIL: `i16` or
   `i32`.
+- "up to 32-bit uint": `uint16_t`, `min16uint`, or 32-bit `uint`. DXIL: `i16`
+  or `i32` with an unsigned component type. Signed types are not allowed, since
+  the signature records the component type and DXC's validator requires it to
+  be unsigned (`U16` or `U32`) for these system values.
 - "int/uint": signed or unsigned 32-bit int, DXIL: `i32`.
+- "uint": unsigned 32-bit int, DXIL: `i32` with an unsigned component type.
+
+Declared shape vs. element shape:
+
+- For system values stored in a signature element (`SV`, `SGV`, `NotPacked`,
+  `ClipCull`, `Target`), the constraints apply to the element shape and not to
+  the declared type. Practically, this means a scalar can also be declared as a
+  one-element vector, array, or `1x1` matrix (`uint1`, `uint[1]`, `uint1x1`),
+  and a vec4 can be declared as `float4[1]` or as a matrix that is stored as a
+  single vector of 4 (`float4x1`, which is `column_major` by default, or
+  `row_major float1x4`). These are accepted since they produce the same
+  signature element, as described in
+  [Signature Element Translation](#signature-element-translation).
+- For system values read with a special intrinsic (`NotInSig`, and the load of
+  a `Shadow` element such as `SV_SampleIndex`), the declaration must be exactly
+  the listed scalar type. The intrinsics only have a 32-bit scalar overload, so
+  DXC will reject 16-bit types and the one-element vector, array, and matrix
+  forms.
+
+DXC only checks these constraints on what ends up in the DXIL, so for system
+values that are not stored in a signature (`NotInSig`) some of them are never
+checked, as there is no signature element to validate. Clang will check the
+constraints on the declaration itself, so they apply to `NotInSig` system values
+the same as to any other system value, and Clang will diagnose the cases that
+DXC accepts:
+
+- The semantic index is not checked by DXC, so `SV_ViewID1` or `SV_Coverage3`
+  will be accepted. Clang will diagnose a semantic index other than 0.
+- The type is only checked by DXC indirectly, through the overload of the DXIL
+  intrinsic used to read the value. A wrong type will fail with an unrelated
+  error (for example "DXIL intrinsic overload must be valid"), or produce
+  invalid DXIL when the validator is disabled. Clang will diagnose a wrong type
+  directly, with an error that names the system value.
+- `SV_CullPrimitive` in a pixel shader has no intrinsic, instead DXC replaces it
+  with the constant `false`. Since nothing reads the declared type, DXC will
+  accept any integer or `bool` scalar or vector (including 64-bit types). Clang
+  will diagnose any type other than `bool`.
 
 Special cases:
 
 - *clip/cull*: Any combinations of scalars/vectors combined into one or two
-  vectors of up to 4 32-bit floats each, shared between `SV_ClipDistance` and
-  `SV_CullDistance`.
+  vectors of up to 4 floats each, shared between `SV_ClipDistance` and
+  `SV_CullDistance`. Components are up to 32-bit float, the same as the other
+  float system values, and DXC's validator uses the same rule as for
+  `SV_Position`. Each array element and each matrix row is its own row, so
+  `float[3]` is not allowed as it needs 3 rows, even though it only has 3
+  components (use `float3` instead). A single declaration can use at most 2
+  rows, and all clip and cull declarations together can use at most 2 rows and
+  8 components.
+- *IsFrontFace*: `bool`, `int`, or `uint` (32-bit), interpreted as `bool`.
+  `bool` is allowed since a `bool` signature element is stored as a 32-bit
+  `uint` component, which is what the system value provides, and reading it
+  converts with `!= 0`. 16-bit types are not allowed.
+- *Coverage*: int/uint for `PSIn` and uint only for `PSOut`. DXC's validator
+  requires the `U32` component type for `PSOut`, so `int` and 16-bit types are
+  not allowed there. `SV_Coverage` and `SV_InnerCoverage` are mutually
+  exclusive for `PSIn`.
 - *DomainLocation*: up to float2 for `quad` domain; up to float3 for `tri` and
   `isoline` domains.
-- *Target*: up to 8 rows of combined `SV_Target` outputs, each up to vec4 of up
-  to 32-bit float; array allowed; non-overlapping semantic index; semantic index
-  must match signature row.
+- *Target*: up to 8 rows of combined `SV_Target` outputs, each up to vec4 of
+  any up to 32-bit numeric type (`float`, `int`, `uint`, or `bool`, including
+  16-bit and min-precision types). Arrays are allowed, semantic indices must
+  not overlap, and the semantic index must match the signature row. Integer
+  types are allowed since render targets can have integer formats (`*_UINT`,
+  `*_SINT`) which need integer output values, and `bool` is stored as a 32-bit
+  `uint` component. Matrices with more than one row (for example `float2x2`, or
+  `float1x4` which is `column_major` and so has 4 rows) are not allowed, as a
+  multi-row element is dynamically indexable and pixel shader output registers
+  are not. An array should be used instead, where each array element becomes
+  its own `SV_Target` element.
 - *TessFactor*: up to 32-bit int/uint of (per domain): `isoline`: array size 2;
   `tri`: array size 3; `quad`: array size 4
 - *InsideTessFactor*: up to 32-bit int/uint of (based on domain): `tri`: single
@@ -1008,10 +1076,23 @@ Constraints:
 
 - vec3 of up to 32-bit float
 - `nointerpolation` not allowed
+- semantic index 0 or 1. Up to two `SV_Barycentrics` inputs are allowed so that
+  a shader can read both perspective-correct and `noperspective` barycentrics,
+  and the two inputs must differ in perspective interpolation mode.
 
 #### ShadingRate
 
 #### CullPrimitive
+
+Mesh shader primitive output (`MSPOut`) and pixel shader input (`PSIn`).
+
+Constraints:
+
+- scalar `bool`
+- `PSIn`: not part of the signature. DXC will replace reads with the constant
+  `false` and does not check the declared type or semantic index. Clang will
+  still diagnose any type other than `bool` and any semantic index other than 0
+  (see [System Value Constraints](#system-value-constraints)).
 
 #### StartVertexLocation and StartInstanceLocation
 
@@ -1123,9 +1204,7 @@ Basically, as long as interpolation mode is the same, types in the the following
 groupings can be packed together, but not mixed with other groupings:
 
 - 32-bit types: `float`, `int`, `uint`, `bool`, plus types that map to these,
-  like `half` (mapped to `float` in DXIL in min-precision mode), and 64-bit
-  types that use two 32-bit uint components for the signature element, like
-  `double`, `int64_t`, `uint64_t`.
+  like `half` (mapped to `float` in DXIL in min-precision mode).
 - in min-precision mode (default): 16-bit min-precision types: `min16float`,
   `min16int`, `min16uint`, plus equivalent types that map to these in DXIL:
   `min10float`, `min12int`
@@ -1161,8 +1240,6 @@ certain system values that deviate from the type-based defaults:
   mode
 - All integer and boolean types default to `nointerpolation`, which is required,
   since they cannot be interpolated by the rasterizer.
-- All 64-bit types default to `nointerpolation`, since they
-  map to 32-bit uint components
 - `SV_Position` defaults to `noperspective` (aka. linear noperspective)
 - `SV_SampleIndex` shows as `nointerpolation` in the signature element, but it
   is not packed into the attribute block, and it uses a special intrinsic to
